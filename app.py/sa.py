@@ -456,11 +456,17 @@ def mark_attendance(token):
         return "This QR code has expired.", 400
 
     student_id = session["student_id"]
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    marked_at = now.strftime("%d-%m-%Y %I:%M:%S %p")
     try:
         con.execute("""
-            INSERT INTO attendance(student_id, class_id, status)
-            VALUES (?, ?, 'Present')
-        """, (student_id, class_info["id"]))
+            INSERT INTO attendance(student_id, class_id, status,marked_at)
+            VALUES (?, ?, 'Present',?)
+        """, (
+            session["student_id"],
+            class_info["id"],
+            marked_at
+        ))
         con.commit()
         message = "Attendance marked successfully!"
     except sqlite3.IntegrityError:
