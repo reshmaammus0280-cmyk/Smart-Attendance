@@ -296,7 +296,7 @@ def get_student_stats(student_id):
 
     # Only this student's attendance history is retrieved.
     history = con.execute("""
-        SELECT s.name AS subject, c.created_at AS class_date,attendance.marked_at AS marked_at, a.status
+        SELECT s.name AS subject,attendance.marked_at AS class_date, a.status AS status
         FROM attendance a
         JOIN classes c ON c.id = a.class_id
         JOIN subjects s ON s.id = c.subject_id
