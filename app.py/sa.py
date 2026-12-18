@@ -295,7 +295,7 @@ def get_student_stats(student_id):
 
     # Only this student's attendance history is retrieved.
     history = con.execute("""
-        SELECT s.name AS subject, c.created_at AS class_date, a.status
+        SELECT s.name AS subject, c.created_at AS class_date,attendance.marked_at AS marked_at, a.status
         FROM attendance a
         JOIN classes c ON c.id = a.class_id
         JOIN subjects s ON s.id = c.subject_id
@@ -329,7 +329,7 @@ def history_table_rows(history):
         rows += f"""
         <tr>
             <td>{safe(item['subject'])}</td>
-            <td>{safe(item['class_date'])}</td>
+            <td>{safe(item['marked_at'] or 'Not available')}</td>
             <td>{safe(item['status'])}</td>
         </tr>"""
     return rows or '<tr><td colspan="3">No attendance marked yet.</td></tr>'
@@ -379,7 +379,7 @@ def student_dashboard():
         </table>
         <h3>My Attendance History</h3>
         <table>
-            <tr><th>Subject</th><th>Date</th><th>Status</th></tr>
+            <tr><th>Subject</th><th>Attendance Date & Time</th><th>Status</th></tr>
             {history_table_rows(history)}
         </table>
         <br><a href="/scan">Scan Attendance QR Code</a>
