@@ -65,10 +65,19 @@ def initialize_db():
             student_id INTEGER NOT NULL,
             class_id INTEGER NOT NULL,
             status TEXT NOT NULL DEFAULT 'Present',
+            marked_at TEXT,
             UNIQUE(student_id, class_id),
             FOREIGN KEY(student_id) REFERENCES students(id),
             FOREIGN KEY(class_id) REFERENCES classes(id)
         );
+        columns = [
+    row["name"]
+    for row in con.execute("PRAGMA table_info(attendance)").fetchall()
+]
+
+if "marked_at" not in columns:
+    con.execute("ALTER TABLE attendance ADD COLUMN marked_at TEXT")
+
     """)
     con.commit()
     con.close()
@@ -297,12 +306,15 @@ def get_student_stats(student_id):
 
     # Only this student's attendance history is retrieved.
     history = con.execute("""
-        SELECT s.name AS subject,attendance.marked_at AS class_date, a.status AS status
-        FROM attendance a
-        JOIN classes c ON c.id = a.class_id
-        JOIN subjects s ON s.id = c.subject_id
-        WHERE a.student_id = ?
-        ORDER BY c.id DESC
+        SELECT s.name AS subject,
+       a.marked_at AS marked_at,
+       a.status AS status
+FROM attendance a
+JOIN classes c ON c.id = a.class_id
+JOIN subjects s ON s.id = c.subject_id
+WHERE a.student_id = ?
+ORDER BY c.id DESC
+
     """, (student_id,)).fetchall()
 
     con.close()
@@ -415,7 +427,19 @@ def scan():
                         "Invalid attendance QR code.";
                     return;
                 }
-                window.location.href = qrURL.href;
+                const form = document.createElement("form");
+form.method = "POST";
+form.action = qrURL.href;
+
+const timeInput = document.createElement("input");
+timeInput.type = "hidden";
+timeInput.name = "phone_time";
+timeInput.value = new Date().toISOString();
+
+form.appendChild(timeInput);
+document.body.appendChild(form);
+form.submit();
+
             } catch (error) {
                 document.getElementById("message").innerText = "Invalid QR code.";
             }
@@ -437,13 +461,16 @@ def scan():
 # MARK ATTENDANCE - STUDENT SESSION ID IS USED
 # --------------------------------------------------
 
-@app.route("/mark/<token>")
+@app.route("/mark/<token>", methods=["POST"])
 @login_required("student")
 def mark_attendance(token):
+
     con = get_db()
+
     class_info = con.execute("""
         SELECT c.*, s.name AS subject_name
-        FROM classes c JOIN subjects s ON s.id = c.subject_id
+        FROM classes c
+        JOIN subjects s ON s.id = c.subject_id
         WHERE c.token = ?
     """, (token,)).fetchone()
 
@@ -452,32 +479,50 @@ def mark_attendance(token):
         return "Invalid QR code.", 404
 
     expiry = datetime.fromisoformat(class_info["expires_at"])
+
     if datetime.now() > expiry:
         con.close()
         return "This QR code has expired.", 400
 
-    student_id = session["student_id"]
-    now = datetime.now(ZoneInfo("Asia/Kolkata"))
-    marked_at = now.strftime("%d-%m-%Y %I:%M:%S %p")
+    phone_time = request.form.get("phone_time", "")
+
+    try:
+        phone_datetime = datetime.fromisoformat(
+            phone_time.replace("Z", "+00:00")
+        )
+
+        marked_at = phone_datetime.astimezone(IST).strftime(
+            "%d-%m-%Y %I:%M:%S %p"
+        )
+
+    except (ValueError, TypeError):
+        con.close()
+        return "Invalid phone time.", 400
+
     try:
         con.execute("""
-            INSERT INTO attendance(student_id, class_id, status,marked_at)
-            VALUES (?, ?, 'Present',?)
+            INSERT INTO attendance
+            (student_id, class_id, status, marked_at)
+            VALUES (?, ?, 'Present', ?)
         """, (
             session["student_id"],
             class_info["id"],
             marked_at
         ))
+
         con.commit()
         message = "Attendance marked successfully!"
+
     except sqlite3.IntegrityError:
-        message = "Attendance has already been marked for this class."
+        message = "Attendance already marked for this class."
+
     finally:
         con.close()
 
     return page("Attendance", f"""
         <h2>{safe(message)}</h2>
         <p>Subject: {safe(class_info['subject_name'])}</p>
+        <p>Attendance Time: {safe(marked_at)}</p>
         <a href="/student">View My Attendance</a>
     """)
 
