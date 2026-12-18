@@ -7,6 +7,7 @@ import sqlite3
 from datetime import datetime, timedelta
 from functools import wraps
 from zoneinfo import ZoneInfo
+IST = ZoneInfo("Asia/Kolkata")
 
 import qrcode
 from flask import Flask, request, redirect, session, render_template_string, url_for
