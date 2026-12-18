@@ -6,6 +6,7 @@ import secrets
 import sqlite3
 from datetime import datetime, timedelta
 from functools import wraps
+from zoneinfo import ZoneInfo
 
 import qrcode
 from flask import Flask, request, redirect, session, render_template_string, url_for
